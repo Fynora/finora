@@ -872,7 +872,7 @@ jobs:
       # it re-runs. Without overwrite, re-running a failed job would fail at its upload step.
       - name: Upload surefire reports
         if: failure()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: surefire-reports
           path: backend/target/surefire-reports/
@@ -884,7 +884,7 @@ jobs:
       # suite rather than only the ITs. No condition of its own: backend-integration's `if:` is this
       # job's, so whenever this job runs, so do the integration tests.
       - name: Hand unit reports to the integration summary
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-unit-reports
           path: |
@@ -980,7 +980,7 @@ jobs:
 
       - name: Upload this shard's reports
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-it-reports-${{ matrix.shard }}
           path: backend/target/surefire-reports/
@@ -1140,7 +1140,7 @@ jobs:
       # someone read a specific scenario's assertion message without re-running the suite locally.
       - name: Upload surefire reports
         if: failure()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reconciliation-benchmark-surefire-reports
           path: backend/target/surefire-reports/
@@ -1763,7 +1763,7 @@ jobs:
       # artefact is a one-line assertion message and nobody can tell what the page looked like.
       - name: Upload the report
         if: failure()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-report
           path: |
@@ -1775,7 +1775,7 @@ jobs:
       # is re-running the job with a debug step added.
       - name: Upload the backend log
         if: failure()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-backend-log
           path: ${{ runner.temp }}/backend.log

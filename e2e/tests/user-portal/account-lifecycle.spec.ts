@@ -100,7 +100,8 @@ test.describe('account lifecycle', () => {
     await userPage.getByLabel(/password/i).first().fill(user.password);
     await userPage.getByRole('button', { name: /sign in|log in/i }).click();
 
-    await expect(userPage.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    // The button, not the "Welcome back" heading: the password step has that heading too.
+    await expect(userPage.getByRole('button', { name: 'Reactivate my account' })).toBeVisible();
     await expect(userPage, 'a deactivated account should not have reached the app').toHaveURL(/\/auth/);
 
     // Closes the loop: reactivating is the whole point of the self-service window this account

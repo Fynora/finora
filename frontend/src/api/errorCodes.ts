@@ -107,3 +107,7 @@ export const RATE_LIMITED = 'RATE_LIMITED';
 export const PEOPLE_EVENT_BILL_TAKEN = 'TXN_030';
 /** People Part 16: only the user's own plain payments can go in an event. */
 export const PEOPLE_EVENT_NOT_A_BILL = 'TXN_033';
+
+// Sign-up refused because the MOBILE NUMBER has an account. The email typed beside it does not, so the
+// number is what to sign in with.
+export const AUTH_PHONE_ALREADY_REGISTERED = 'AUTH_011';

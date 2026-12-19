@@ -54,7 +54,7 @@ const PUBLIC_PAGES: ReadonlyArray<readonly [string, () => React.ReactElement]> =
   ['Landing', () => <Landing />],
   ['AuthEntry (identify step)', () => <AuthEntry />],
   ['PasswordStep', () => <PasswordStep identifier="jane@example.com" banner={null} onSuccess={() => {}} onNotYou={() => {}} />],
-  ['RegisterStep', () => <RegisterStep prefill={{}} referralCode={undefined} onSuccess={() => {}} onAccountExists={() => {}} />],
+  ['RegisterStep', () => <RegisterStep prefill={{}} referralCode={undefined} onSuccess={() => {}} onAccountExists={() => {}} onBack={() => {}} />],
   ['ForgotPassword', () => <ForgotPassword />],
 ];
 

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  */
 const FILES = [
   '../AuthEntry.tsx',
-  './MarketingPanel.tsx',
+  './AuthBrandPanel.tsx',
   './PasswordStep.tsx',
   './RegisterStep.tsx',
 ];

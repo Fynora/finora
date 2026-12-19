@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
-import { BrandMark } from '../components/BrandMark';
-import { MarketingPanel } from './auth-entry/MarketingPanel';
+import { AuthAssurances, AuthBrandPanel, AuthBrandStrip } from './auth-entry/AuthBrandPanel';
 import { IdentifyStep } from './auth-entry/IdentifyStep';
 import { PasswordStep } from './auth-entry/PasswordStep';
 import { RegisterStep } from './auth-entry/RegisterStep';
@@ -45,6 +44,10 @@ export default function AuthEntry() {
   const [identifier, setIdentifier] = useState(deepLink?.identifier ?? '');
   const [banner, setBanner] = useState<string | null>(deepLink?.banner ?? null);
   const [registerPrefill, setRegisterPrefill] = useState<{ email?: string; phoneNumber?: string }>({});
+  // True once the person has moved from one step to another. The button they pressed is gone by
+  // then, so the new step takes focus. Never on a page load, including a deep link to the password
+  // step, and not after a back/forward restore.
+  const [stepChanged, setStepChanged] = useState(false);
 
   // Reset to a safe default on a back/forward-cache restore -- some browsers restore this exact
   // live component instance (not a fresh mount) when the user hits Forward after Back, which would
@@ -59,6 +62,7 @@ export default function AuthEntry() {
         setIdentifier('');
         setBanner(null);
         setRegisterPrefill({});
+        setStepChanged(false);
       }
     }
     window.addEventListener('pageshow', handlePageShow);
@@ -78,12 +82,14 @@ export default function AuthEntry() {
     setIdentifier(existingIdentifier);
     setBanner(null);
     setStep('password');
+    setStepChanged(true);
   }
 
   function handleContinue(newIdentifier: string, prefill: { email?: string; phoneNumber?: string }) {
     setIdentifier(newIdentifier);
     setRegisterPrefill(prefill);
     setStep('register');
+    setStepChanged(true);
   }
 
   // 409 from RegisterStep -- the DB unique constraint is the real authority here, not the earlier
@@ -93,6 +99,7 @@ export default function AuthEntry() {
     setIdentifier(existingIdentifier);
     setBanner('This email or mobile number already has an account — sign in below.');
     setStep('password');
+    setStepChanged(true);
   }
 
   // Clears everything transient, not just the step -- identifier, and (by unmounting PasswordStep/
@@ -103,72 +110,51 @@ export default function AuthEntry() {
     setIdentifier('');
     setBanner(null);
     setRegisterPrefill({});
+    setStepChanged(true);
   }
 
-  const marketingCopy = step === 'password'
-    ? { badge: 'Sign in', headline: <>Welcome back to <span className="text-primary">Fynora</span></>, description: 'Sign in to see your latest transactions, budgets, goals and AI-powered insights — all in one place.' }
-    : { badge: 'Your finances, finally in one place', headline: <>Take control of your money with <span className="text-primary">Fynora</span></>, description: 'Import statements, track spending and set budgets to understand your money.' };
-
   return (
-    <div className="relative overflow-hidden min-h-screen bg-bg flex flex-col items-center justify-center p-4 lg:p-8 gap-6">
-      {/* Auth redesign Phase 3: two soft, slow-drifting brand-toned circles behind the content --
-          purely decorative (aria-hidden, no pointer events), reusing the .float-slow/.float-slower
-          keyframes already defined for the marketing page rather than inventing new ones. Sits at
-          the page level (not inside the card) so it drifts behind both the marketing panel and the
-          form, same as the mobile equivalent (AuthAmbientBackground). */}
-      <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-primary-light blur-3xl opacity-40 float-slow" />
-        <div className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-primary-light blur-3xl opacity-30 float-slower" />
-      </div>
+    // No overflow-hidden here: it would stop AuthBrandPanel from staying in view while the long
+    // register form scrolls.
+    <div className="min-h-screen bg-bg flex flex-col lg:grid lg:grid-cols-[52fr_48fr]">
+      <AuthBrandPanel />
+      <AuthBrandStrip />
 
-      <div className="relative w-full max-w-6xl grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
-        <MarketingPanel {...marketingCopy} />
+      {/* The form starts a fixed distance from the top on computers instead of being centred. The
+          three steps differ in height, so centring would move the heading on every step. */}
+      <main className="flex-1 flex flex-col px-5 sm:px-8 pt-6 pb-8 lg:pt-[clamp(3rem,14vh,9rem)]">
+        {step === 'identify' && (
+          <IdentifyStep onExists={handleExists} onContinue={handleContinue} onSuccess={afterAuthSuccess} referralCode={referralCode} focusOnMount={stepChanged} />
+        )}
+        {step === 'password' && (
+          <PasswordStep identifier={identifier} banner={banner} onSuccess={afterAuthSuccess} onNotYou={handleNotYou} focusOnMount={stepChanged} />
+        )}
+        {step === 'register' && (
+          <RegisterStep prefill={registerPrefill} referralCode={referralCode} onSuccess={afterAuthSuccess} onAccountExists={handleAccountExists} onBack={handleNotYou} focusOnMount={stepChanged} />
+        )}
 
-        {/* Bug fix: this used to carry its own `animationDelay: '80ms'` so it would visibly stagger
-            half a beat behind MarketingPanel (0 delay). `.auth-reveal`'s `both` fill-mode holds the
-            fully-invisible "from" state (opacity:0) for the whole delay, not a partial fade -- so
-            for that window the card wasn't fading in, it simply wasn't there at all: no box, no
-            border, no shadow, next to a marketing panel already mid-reveal or fully settled. Live
-            screen recording caught exactly this: the sign-in card completely absent while the left
-            panel had already rendered. No delay differential between the two elements means neither
-            can ever be in a state the other isn't, so this specific "half the page looks missing"
-            window can't happen -- at the cost of the two panels no longer being intentionally
-            slightly offset, which was a minor polish detail, not a requirement. */}
-        <div className="auth-reveal bg-card rounded-xl2 p-8 w-full shadow-soft border border-border">
-          <div className="flex items-center gap-2 mb-6 lg:hidden">
-            <Link to="/" className="flex items-center gap-2 w-fit">
-              <BrandMark size={28} variant="auto" className="rounded-lg" />
-              <span className="font-display font-extrabold tracking-wide text-ink">FYNORA</span>
-            </Link>
-          </div>
+        {/* The same ticks the left side carries on computers. Below the form here, so they never
+            push Continue down a phone screen. */}
+        <AuthAssurances className="lg:hidden w-full max-w-[400px] mx-auto mt-8 text-muted" />
 
-          {step === 'identify' && (
-            <IdentifyStep onExists={handleExists} onContinue={handleContinue} onSuccess={afterAuthSuccess} referralCode={referralCode} />
-          )}
-          {step === 'password' && (
-            <PasswordStep identifier={identifier} banner={banner} onSuccess={afterAuthSuccess} onNotYou={handleNotYou} />
-          )}
-          {step === 'register' && (
-            <RegisterStep prefill={registerPrefill} referralCode={referralCode} onSuccess={afterAuthSuccess} onAccountExists={handleAccountExists} />
-          )}
+        <div className="mt-auto pt-8 flex flex-col items-center gap-4">
+          <p className="text-xs text-muted flex items-center gap-2">
+            <ShieldCheck size={13} className="shrink-0" aria-hidden="true" /> Statements are stored encrypted. Your data is never sold.
+          </p>
+          {/* This screen is the one place someone creating an account has no route to the legal
+              pages at all -- PublicLayout (Terms.tsx/Privacy.tsx/About.tsx/...) carries this same
+              copyright + link row, but AuthEntry doesn't use PublicLayout (it's a focused sign-in
+              layout, not a full content page), so nothing here ever inherited it. Same wording/order
+              as PublicLayout's own footer, kept minimal (no Refunds/Shipping/Contact/About -- those
+              make sense browsing the site, not on the two-field screen someone's using to sign up). */}
+          <p className="text-2xs text-muted flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <span>© {new Date().getFullYear()} Fynora Technovation LLP</span>
+            <Link to="/terms" className="hover:text-ink">Terms</Link>
+            <Link to="/privacy" className="hover:text-ink">Privacy</Link>
+            <Link to="/trust" className="hover:text-ink">Trust &amp; Security</Link>
+          </p>
         </div>
-      </div>
-
-      <p className="text-xs text-muted flex items-center gap-2">
-        <ShieldCheck size={13} /> Statements are stored encrypted. Your data is never sold.
-      </p>
-      {/* This screen is the one place someone creating an account has no route to the legal
-          pages at all -- PublicLayout (Terms.tsx/Privacy.tsx/About.tsx/...) carries this same
-          copyright + link row, but AuthEntry doesn't use PublicLayout (it's a focused single-card
-          layout, not a full content page), so nothing here ever inherited it. Same wording/order
-          as PublicLayout's own footer, kept minimal (no Refunds/Shipping/Contact/About -- those
-          make sense browsing the site, not on the two-field screen someone's using to sign up). */}
-      <p className="text-2xs text-muted flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-        <span>© {new Date().getFullYear()} Fynora Technovation LLP</span>
-        <Link to="/terms" className="hover:text-ink">Terms</Link>
-        <Link to="/privacy" className="hover:text-ink">Privacy</Link>
-        <Link to="/trust" className="hover:text-ink">Trust &amp; Security</Link>
-      </p>
+      </main>
     </div>
   );
 }

@@ -20,6 +20,7 @@ interface GoogleSignInButtonProps {
 export function GoogleSignInButton({ text, onCredential, onError }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   // Held in a ref, not a dependency of the initialize() effect below, so a parent re-render
   // (e.g. the page's own `loading` state flipping while a credential is being processed) doesn't
   // re-run initialize()/renderButton() and flicker Google's own button.
@@ -78,7 +79,9 @@ export function GoogleSignInButton({ text, onCredential, onError }: GoogleSignIn
         resizeObserver.observe(containerRef.current);
       })
       .catch(() => {
-        if (!cancelled) onErrorRef.current('Sign in with Google is unavailable right now. Please try again later.');
+        if (cancelled) return;
+        setFailed(true);
+        onErrorRef.current('Sign in with Google is unavailable right now. Please try again later.');
       });
 
     return () => {
@@ -90,7 +93,8 @@ export function GoogleSignInButton({ text, onCredential, onError }: GoogleSignIn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!isGoogleLoginConfigured()) return null;
+  // After a failed load the message says why there is no button, so no space is kept for one.
+  if (!isGoogleLoginConfigured() || failed) return null;
 
   return (
     <div>

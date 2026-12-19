@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { User } from 'lucide-react';
 import { authApi } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
@@ -6,10 +6,13 @@ import { SocialSignInButtons } from '../../components/SocialSignInButtons';
 import { ReactivateAccountPrompt } from '../../components/ReactivateAccountPrompt';
 import { SuspendedAccountScreen } from '../../components/SuspendedAccountScreen';
 import { suspendedTokenFrom } from '../../lib/suspension';
+import { useRestoreFocus } from '../../lib/useRestoreFocus';
 import { AuthDivider } from './AuthDivider';
+import { useStepFocus } from './useStepFocus';
+import { useSessionEndedReason } from './useSessionEndedReason';
 import { SocialConsentNotice } from './SocialConsentNotice';
 import { AUTH_ACCOUNT_DEACTIVATED } from '../../api/errorCodes';
-import { EMAIL_PATTERN, looksLikeValidIdentifier } from './identifierPatterns';
+import { EMAIL_PATTERN, looksLikeValidIdentifier, normalizeIdentifier } from './identifierPatterns';
 
 interface IdentifyStepProps {
   onExists: (identifier: string) => void;
@@ -23,18 +26,27 @@ interface IdentifyStepProps {
   // A friend's ?ref= code. This first step is where a referral link lands, and its Google/Apple
   // buttons can create the account -- before this was passed, tapping one dropped the code.
   referralCode?: string;
+  // Set when this step replaced another one: the button that was pressed is gone, so focus moves
+  // here instead of falling back to the top of the page.
+  focusOnMount?: boolean;
 }
 
-export function IdentifyStep({ onExists, onContinue, onSuccess, referralCode }: IdentifyStepProps) {
+export function IdentifyStep({ onExists, onContinue, onSuccess, referralCode, focusOnMount = false }: IdentifyStepProps) {
   const { loginWithGoogle, loginWithApple } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  useRestoreFocus(loading);
   const [reactivationToken, setReactivationToken] = useState<string | null>(null);
   // Privacy workstream 10: set when a Google/Apple sign-in is refused because the account is suspended.
   const [suspendedToken, setSuspendedToken] = useState<string | null>(null);
 
+  const sessionEndedReason = useSessionEndedReason();
+
   const identifierValid = looksLikeValidIdentifier(identifier);
+
+  const identifierRef = useRef<HTMLInputElement>(null);
+  useStepFocus(identifierRef, focusOnMount, suspendedToken !== null || reactivationToken !== null);
 
   // Same as PasswordStep's own handleAuthError -- an OAuth credential proves identity exactly like
   // a verified password does, so AuthService#enforceAccountIsSignable's AUTH_ACCOUNT_DEACTIVATED
@@ -63,13 +75,13 @@ export function IdentifyStep({ onExists, onContinue, onSuccess, referralCode }: 
     if (!identifierValid) { setError('Enter a valid email address or 10-digit mobile number.'); return; }
     setLoading(true);
     try {
-      const trimmed = identifier.trim();
-      const { nextAction } = await authApi.identify(trimmed);
+      const normalized = normalizeIdentifier(identifier);
+      const { nextAction } = await authApi.identify(normalized);
       if (nextAction === 'CONTINUE') {
-        const isEmail = EMAIL_PATTERN.test(trimmed);
-        onContinue(trimmed, isEmail ? { email: trimmed } : { phoneNumber: trimmed });
+        const isEmail = EMAIL_PATTERN.test(normalized);
+        onContinue(normalized, isEmail ? { email: normalized } : { phoneNumber: normalized });
       } else {
-        onExists(trimmed);
+        onExists(normalized);
       }
     } catch (err: any) {
       setError(err.response?.data?.message ?? 'Something went wrong. Please try again.');
@@ -121,7 +133,10 @@ export function IdentifyStep({ onExists, onContinue, onSuccess, referralCode }: 
       <h2 className="font-display text-2xl font-extrabold text-ink mb-1">Sign in or create an account</h2>
       <p className="text-sm text-muted mb-6">Enter your email or mobile number to continue</p>
 
-      {error && <p className="text-danger text-sm mb-4">{error}</p>}
+      {sessionEndedReason && !error && (
+        <p role="status" className="text-warning text-sm bg-warning-bg rounded-lg px-3 py-2 mb-4">{sessionEndedReason}</p>
+      )}
+      {error && <p role="alert" className="text-danger text-sm mb-4">{error}</p>}
 
       <SocialSignInButtons
         googleText="signin_with"
@@ -137,6 +152,7 @@ export function IdentifyStep({ onExists, onContinue, onSuccess, referralCode }: 
       <div className="relative mb-6">
         <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input
+          ref={identifierRef}
           id="auth-entry-identifier"
           type="text"
           required

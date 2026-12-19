@@ -157,12 +157,12 @@ function MiniBars({ values, color }: { values: number[]; color: string }) {
 }
 
 // Mount-fire fade/rise, staggered by index -- same convention Dashboard's own
-// `.journey-reveal-item`/AuthEntry's `.auth-reveal` already use (see index.css), just expressed
+// `.journey-reveal-item` already uses (see index.css), just expressed
 // via framer-motion instead of a CSS keyframe class since this file already imports framer-motion
 // for the button tap feedback below, and mixing both animation systems on one page for two
 // halves of the same "polish this page" request isn't worth the inconsistency. Fires once on
-// mount, not on scroll -- the KPI row sits above the fold, same reasoning journeyReveal/authReveal
-// already documented for their own always-visible-on-load content. `h-full` so the animated
+// mount, not on scroll -- the KPI row sits above the fold, same reasoning journeyReveal
+// already documented for its own always-visible-on-load content. `h-full` so the animated
 // wrapper itself participates in the grid-stretch fix `KpiCard` documents above, rather than
 // re-introducing the same uneven-height bug one layer further out.
 function KpiEntrance({ index, reduceMotion, children }: { index: number; reduceMotion: boolean | null; children: ReactNode }) {

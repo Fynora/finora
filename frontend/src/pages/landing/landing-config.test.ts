@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  askFyn, capabilities, faq, heroBadges, heroIntelligence, heroScore, importSection, trustStrip,
+  askFyn, capabilities, faq, hero, heroBadges, heroIntelligence, heroScore, importSection, signInAssurances,
+  trustStrip,
 } from './landing-config';
 
 describe('hero cinematic copy', () => {
@@ -74,5 +75,16 @@ describe('reframed landing copy', () => {
     // All three AI uses the privacy policy lists, not only Ask Fyn.
     expect(aiAnswer?.[1]).toMatch(/AI insights on the Insights page are written by Anthropic's Claude/i);
     expect(aiAnswer?.[1]).toMatch(/add a transaction by hand/i);
+  });
+});
+
+describe('sign-in page ticks', () => {
+  it('are lines the home page already makes, so they are checked in one place', () => {
+    expect(signInAssurances).toEqual([
+      'No transaction is added until you confirm',
+      'Never asks for your bank password',
+    ]);
+    expect(hero.assurances).toContain(signInAssurances[0]);
+    expect(trustStrip).toContain(signInAssurances[1]);
   });
 });

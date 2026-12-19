@@ -55,6 +55,16 @@ export const trustStrip = [
 ];
 
 /**
+ * The two ticks on the sign-in page (pages/auth-entry/AuthBrandPanel.tsx). Both are lines above,
+ * repeated rather than reworded, so the claim is checked once; landing-config.test.ts fails if
+ * either one stops matching.
+ */
+export const signInAssurances = [
+  'No transaction is added until you confirm',
+  'Never asks for your bank password',
+];
+
+/**
  * Copy for the cinematic hero's score ring, intelligence-scan checklist, and floating data
  * badges. Same rule as the rest of this file: these are illustrative figures, kept internally
  * consistent with the numbers DashboardMock already shows elsewhere on the page (see

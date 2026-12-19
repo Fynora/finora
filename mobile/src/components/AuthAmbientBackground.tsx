@@ -4,9 +4,9 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { useTheme } from '../theme';
 
 /**
- * Two large, very low-opacity circles drifting slowly behind the auth card -- the mobile
- * equivalent of the web auth page's `.float-slow`/`.float-slower` background shapes (see
- * frontend/src/pages/AuthEntry.tsx). Purely decorative (`pointerEvents="none"`), so it's mounted
+ * Two large, very low-opacity circles drifting slowly behind the auth card. The web sign-in page
+ * had the same shapes until its 2026-12 redesign; only the phone apps draw them now. Purely
+ * decorative (`pointerEvents="none"`), so it's mounted
  * as the first child of AuthScreenLayout's screen and absolutely fills it; every other child
  * renders after it in the same parent, which is enough for RN to stack them on top -- no z-index
  * needed.

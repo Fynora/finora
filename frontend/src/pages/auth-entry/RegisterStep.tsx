@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, User, Mail, CheckCircle2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -8,7 +8,8 @@ import { ReactivateAccountPrompt } from '../../components/ReactivateAccountPromp
 import { SuspendedAccountScreen } from '../../components/SuspendedAccountScreen';
 import { suspendedTokenFrom } from '../../lib/suspension';
 import { AuthDivider } from './AuthDivider';
-import { AUTH_ACCOUNT_DEACTIVATED } from '../../api/errorCodes';
+import { useStepFocus } from './useStepFocus';
+import { AUTH_ACCOUNT_DEACTIVATED, AUTH_PHONE_ALREADY_REGISTERED } from '../../api/errorCodes';
 import { EMAIL_PATTERN } from './identifierPatterns';
 import { ConsentChoices } from '../../components/consent/ConsentChoices';
 import { ConsentNotice } from '../../components/consent/ConsentNotice';
@@ -32,9 +33,14 @@ interface RegisterStepProps {
   referralCode: string | undefined;
   onSuccess: (phoneVerified: boolean) => void;
   onAccountExists: (identifier: string) => void;
+  // Back to the first step, for someone who mistyped there or already has an account.
+  onBack: () => void;
+  // Set when this step replaced another one: the button that was pressed is gone, so focus moves
+  // here instead of falling back to the top of the page.
+  focusOnMount?: boolean;
 }
 
-export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists }: RegisterStepProps) {
+export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists, onBack, focusOnMount = false }: RegisterStepProps) {
   const { register, loginWithGoogle, loginWithApple } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(prefill.email ?? '');
@@ -53,6 +59,21 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
   // is the user's own choice and is sent as given.
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
+
+  // The heading, not the first field: someone who typed a new email needs to hear that this is now
+  // a sign-up form.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useStepFocus(headingRef, focusOnMount, suspendedToken !== null || reactivationToken !== null);
+
+  // This form is taller than a phone screen: the message is at the top and the button at the
+  // bottom. Focusing the message scrolls it into view. Only after the person's own attempt: the
+  // Google button failing to load sets a message too, and must not interrupt someone typing.
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const wasLoading = useRef(false);
+  useEffect(() => {
+    if (wasLoading.current && !loading && error) errorRef.current?.focus();
+    wasLoading.current = loading;
+  }, [loading, error]);
 
   const trimmedName = fullName.trim();
   const fullNameValid = trimmedName.length >= 2 && FULL_NAME_PATTERN.test(trimmedName);
@@ -88,7 +109,9 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
     } catch (err: any) {
       setError(err.response?.data?.message ?? "We couldn't create your account. Please try again.");
       if (err.response?.status === 409) {
-        onAccountExists(email.trim());
+        // The email is new when it is the mobile number that has an account, so it cannot sign in.
+        const phoneTaken = err.response?.data?.errorCode === AUTH_PHONE_ALREADY_REGISTERED;
+        onAccountExists(phoneTaken ? `+91${phoneNumber}` : email.trim());
       }
     } finally {
       setLoading(false);
@@ -99,8 +122,6 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
   // reports AUTH_ACCOUNT_DEACTIVATED (with a one-time reactivation token) whenever the Google/Apple
   // account's email matches an EXISTING but deactivated account, reachable here regardless of what
   // this form's own fields say since Google/Apple's returned email need not match them at all.
-  // Checked before the existing 403 -> onAccountExists fallback, which covers the other 403 case
-  // (an existing, active-but-unverified account) that fallback was already written for.
   function handleOAuthError(err: any, fallbackMessage: string) {
     const suspended = suspendedTokenFrom(err);
     if (suspended) {
@@ -114,8 +135,9 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
       setReactivationToken(token);
       return;
     }
+    // Stay here with the server's own words. A 403 has several causes (an email waiting to be
+    // verified, sign-ups paused, an account being deleted), and the message says what to do next.
     setError(err.response?.data?.message ?? fallbackMessage);
-    if (err.response?.status === 403) onAccountExists(email.trim());
   }
 
   async function handleGoogleCredential(idToken: string) {
@@ -159,10 +181,14 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
 
   return (
     <form onSubmit={handleSubmit} noValidate className="mx-auto max-w-[400px]">
-      <h2 className="font-display text-2xl font-bold text-ink mb-1">Create your account</h2>
-      <p className="text-sm text-muted mb-6">Understand where your money goes</p>
+      <h2 ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold text-ink mb-1 focus:outline-none">Create your account</h2>
+      <p className="text-sm text-muted mb-1">Understand where your money goes</p>
+      <p className="text-sm text-muted mb-6">
+        Already have an account?{' '}
+        <button type="button" onClick={onBack} disabled={loading} className="text-primary font-medium disabled:opacity-50">Sign in</button>
+      </p>
 
-      {error && <p className="text-danger text-sm mb-4">{error}</p>}
+      {error && <p ref={errorRef} tabIndex={-1} role="alert" className="text-danger text-sm mb-4 scroll-mt-6 focus:outline-none">{error}</p>}
 
       <SocialSignInButtons
         googleText="signup_with"
@@ -178,6 +204,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
         <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input
           id="register-fullname"
+          autoComplete="name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           onBlur={() => markTouched('fullName')}
@@ -186,7 +213,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
           className="w-full border border-border rounded-lg pl-9 pr-3 py-2.5 text-sm bg-card text-ink focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
       </div>
-      <p className="text-2xs mb-3 h-3.5">
+      <p className="text-2xs mb-3 h-3.5" aria-live="polite">
         {touched.fullName && !fullNameValid && (
           <span className="text-danger">Use letters, spaces, hyphens and apostrophes only.</span>
         )}
@@ -198,6 +225,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
         <input
           id="register-email"
           type="email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           onBlur={() => markTouched('email')}
@@ -209,7 +237,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
           <CheckCircle2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-success" />
         )}
       </div>
-      <p className="text-2xs mb-3 h-3.5">
+      <p className="text-2xs mb-3 h-3.5" aria-live="polite">
         {touched.email && !emailValid && <span className="text-danger">Enter a valid email address.</span>}
       </p>
 
@@ -223,6 +251,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
         <input
           id="register-phone"
           type="tel"
+          autoComplete="tel-national"
           inputMode="numeric"
           value={phoneNumber}
           onChange={(e) => setPhoneNumber(sanitizeLocalPhoneNumber(e.target.value))}
@@ -238,7 +267,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
           className="w-full border border-border rounded-lg pl-[4.75rem] pr-3 py-2.5 text-sm bg-card text-ink focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
       </div>
-      <p className="text-2xs mb-3 h-3.5">
+      <p className="text-2xs mb-3 h-3.5" aria-live="polite">
         {touched.phoneNumber && !phoneValid && (
           <span className="text-danger">Enter a 10-digit mobile number starting with 6, 7, 8 or 9.</span>
         )}
@@ -247,6 +276,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
       <label htmlFor="register-password" className="block text-xs font-medium text-muted mb-1">Password (at least 8 characters)</label>
       <PasswordInput
         id="register-password"
+        autoComplete="new-password"
         value={password}
         onChange={setPassword}
         onBlur={() => markTouched('password')}
@@ -257,7 +287,7 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
         className="w-full border border-border rounded-lg px-3 py-2.5 pr-10 text-sm bg-card text-ink focus:outline-none focus:ring-2 focus:ring-primary/30"
       />
       <p id="register-password-hint" className="text-2xs text-muted mt-1.5 mb-1">{PASSWORD_HINT}</p>
-      <p className="text-2xs mb-3 h-3.5">
+      <p className="text-2xs mb-3 h-3.5" aria-live="polite">
         {touched.password && !passwordLongEnough && password.length === 0 && (
           <span className="text-danger">Password is required.</span>
         )}
@@ -266,15 +296,18 @@ export function RegisterStep({ prefill, referralCode, onSuccess, onAccountExists
       <label htmlFor="register-confirm-password" className="block text-xs font-medium text-muted mb-1">Confirm password</label>
       <PasswordInput
         id="register-confirm-password"
+        autoComplete="new-password"
         value={confirmPassword}
         onChange={setConfirmPassword}
         onBlur={() => markTouched('confirmPassword')}
         required
         className="w-full border border-border rounded-lg px-3 py-2.5 pr-10 text-sm bg-card text-ink focus:outline-none focus:ring-2 focus:ring-primary/30"
       />
-      {touched.confirmPassword && !passwordsMatch && (
-        <p className="text-danger text-xs mt-1">The passwords don't match.</p>
-      )}
+      <div aria-live="polite">
+        {touched.confirmPassword && !passwordsMatch && (
+          <p className="text-danger text-xs mt-1">The passwords don't match.</p>
+        )}
+      </div>
 
       {/* V302: the notice and an explicit, unticked box that gates Create account. The Google and
           Apple buttons above cannot carry it (their flows finish before this form sees anything),

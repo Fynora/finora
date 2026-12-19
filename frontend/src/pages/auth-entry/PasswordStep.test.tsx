@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -300,5 +301,203 @@ describe('PasswordStep', () => {
 
     expect(screen.getByText(/continuing with google or apple creates your account/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+  });
+
+  it('greets the returning customer, and leaves the encryption line to the page around it', () => {
+    renderStep();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(screen.queryByText(/stored encrypted/)).not.toBeInTheDocument();
+  });
+
+  it('announces a wrong password, and announces it again when the next try is also wrong', async () => {
+    vi.mocked(authApi.login).mockImplementation(async () => {
+      throw Object.assign(new Error('Invalid credentials.'), {
+        response: { data: { message: 'Invalid credentials.' } },
+      });
+    });
+    renderStep();
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong-password');
+
+    await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    const first = await screen.findByRole('alert');
+    expect(first).toHaveTextContent('Invalid credentials.');
+
+    await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    const second = await screen.findByRole('alert');
+    expect(second).toHaveTextContent('Invalid credentials.');
+    // A screen reader speaks an alert when it is added, not when it stays.
+    expect(second).not.toBe(first);
+  });
+
+  it('keeps focus with the person through the one-time code steps and back', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockResolvedValue({ message: 'sent', devCode: null });
+    renderStep();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    expect(screen.getByRole('button', { name: 'Send code' })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByLabelText('Code')).toHaveFocus();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to password' }));
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+  });
+
+  it('announces a one-time code error', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockImplementation(async () => {
+      throw Object.assign(new Error('x'), { response: { data: { message: 'Too many codes. Try again later.' } } });
+    });
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many codes. Try again later.');
+  });
+
+  // StrictMode runs effects twice in development; a "skip the first run" flag would then take focus.
+  it('takes no focus by itself when it is the first thing on the page', () => {
+    render(
+      <StrictMode>
+        <MemoryRouter>
+          <AuthProvider>
+            <PasswordStep identifier="jane@example.com" banner={null} onSuccess={vi.fn()} onNotYou={vi.fn()} />
+          </AuthProvider>
+        </MemoryRouter>
+      </StrictMode>
+    );
+    expect(document.body).toHaveFocus();
+  });
+
+  it('takes focus back when the suspended screen is closed', async () => {
+    vi.mocked(authApi.login).mockRejectedValue(suspendedRefusal());
+    renderStep();
+    await userEvent.type(screen.getByLabelText('Password'), 'correct-password');
+    await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to sign in' }));
+
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+  });
+
+  it('goes back to the code field when the screen was reached with a one-time code', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockResolvedValue({ message: 'sent', devCode: null });
+    vi.mocked(authApi.otpEmailLogin).mockRejectedValue(suspendedRefusal());
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await userEvent.type(await screen.findByLabelText('Code'), '482913');
+    await userEvent.click(screen.getByRole('button', { name: /verify/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to sign in' }));
+
+    expect(screen.getByLabelText('Code')).toHaveFocus();
+  });
+
+  it('gives focus back to the button that was pressed when signing in fails', async () => {
+    vi.mocked(authApi.login).mockImplementation(async () => {
+      // A browser drops focus from a button as soon as it is disabled; jsdom does not.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      (document.activeElement as HTMLElement).blur();
+      throw Object.assign(new Error('x'), { response: { status: 500, data: { message: 'Invalid credentials.' } } });
+    });
+    renderStep();
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong-password');
+    await userEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await screen.findByText('Invalid credentials.');
+    expect(screen.getByRole('button', { name: /^sign in$/i })).toHaveFocus();
+  });
+
+  it('gives focus back to Verify when a code is refused', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockResolvedValue({ message: 'sent', devCode: null });
+    vi.mocked(authApi.otpEmailLogin).mockImplementation(async () => {
+      // A browser drops focus from a button as soon as it is disabled; jsdom does not.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      (document.activeElement as HTMLElement).blur();
+      throw Object.assign(new Error('x'), { response: { status: 500, data: { message: 'That code did not work.' } } });
+    });
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await userEvent.type(await screen.findByLabelText('Code'), '482913');
+    await userEvent.click(screen.getByRole('button', { name: /verify/i }));
+
+    await screen.findByText('That code did not work.');
+    expect(screen.getByRole('button', { name: /verify/i })).toHaveFocus();
+  });
+
+  it('sends the code when Enter is pressed before one was asked for, instead of checking an empty code', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockReset().mockResolvedValue({ message: 'sent', devCode: null });
+    vi.mocked(authApi.otpEmailLogin).mockClear();
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+
+    await userEvent.type(screen.getByLabelText('Email or mobile number'), '{Enter}');
+
+    expect(await screen.findByLabelText('Code')).toBeInTheDocument();
+    expect(authApi.otpEmailRequest).toHaveBeenCalledWith('jane@example.com');
+    expect(authApi.otpEmailLogin).not.toHaveBeenCalled();
+  });
+
+  it('asks for a new code when the email is changed after one was sent, and leaves the cursor in the field', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockReset().mockResolvedValue({ message: 'sent', devCode: null });
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await userEvent.type(await screen.findByLabelText('Code'), '482913');
+
+    const email = screen.getByLabelText('Email or mobile number');
+    await userEvent.type(email, '.in');
+
+    expect(screen.queryByLabelText('Code')).not.toBeInTheDocument();
+    expect(email).toHaveValue('jane@example.com.in');
+    expect(email).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(authApi.otpEmailRequest).toHaveBeenLastCalledWith('jane@example.com.in');
+    expect(await screen.findByLabelText('Code')).toHaveValue('');
+  });
+
+  it('does not let a code sent to one mobile number be used after the number is changed', async () => {
+    vi.mocked(sendPhoneVerificationCode).mockReset().mockResolvedValue({} as any);
+    renderStep({ identifier: '9876500011' }); // synthetic-ok: fake sequential example number
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await screen.findByLabelText('Code');
+
+    await userEvent.type(screen.getByLabelText('Email or mobile number'), '{Backspace}2');
+
+    expect(screen.queryByLabelText('Code')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send code' })).toBeInTheDocument();
+  });
+
+  it('holds the email still while a code is being sent to it', async () => {
+    let finish!: (v: { message: string; devCode: null }) => void;
+    vi.mocked(authApi.otpEmailRequest).mockReset().mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+
+    const email = screen.getByLabelText('Email or mobile number');
+    await userEvent.type(email, 'x');
+    expect(email).toHaveValue('jane@example.com');
+
+    finish({ message: 'sent', devCode: null });
+    await screen.findByLabelText('Code');
+    expect(email).not.toHaveAttribute('readonly');
+  });
+
+  it('lets the phone or browser fill in the one-time code', async () => {
+    vi.mocked(authApi.otpEmailRequest).mockReset().mockResolvedValue({ message: 'sent', devCode: null });
+    renderStep();
+    await userEvent.click(screen.getByRole('button', { name: 'Use a code instead' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByLabelText('Code')).toHaveAttribute('autocomplete', 'one-time-code');
+  });
+
+  it('signs in with a mobile number typed with spaces', async () => {
+    vi.mocked(authApi.login).mockReset().mockResolvedValue({
+      data: { token: 't', refreshToken: 'r', email: 'jane@example.com', fullName: 'Jane', phoneVerified: true },
+    } as any);
+    renderStep({ identifier: '+91 98765 00011' }); // synthetic-ok: fake sequential example number
+    await userEvent.type(screen.getByLabelText('Password'), 'some-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(authApi.login).toHaveBeenCalledWith('+919876500011', 'some-password')); // synthetic-ok
   });
 });

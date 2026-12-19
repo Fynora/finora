@@ -1,25 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
-
-/**
- * The same four example transactions used elsewhere on this page (ImportSection's old
- * StatementCard, IntelligencePanel) -- naming a real merchant a sample statement line item is
- * descriptive, not an endorsement claim. Category names match what the real product's default
- * category set actually calls these (Shopping, Food & Dining -> shortened to "Food" for space
- * here as the old components already did, Income, Subscriptions).
- *
- * Amounts carry the ₹ symbol (−₹2,450.00, not −2,450.00) to match how sample amounts are shown
- * everywhere else on this same page -- DashboardMock's "RECENT TRANSACTIONS" list a few sections
- * down uses the identical "−₹480" / "+₹1,24,500" shape, including this exact salary figure. The
- * old StatementCard/IntelligencePanel this replaces omitted the symbol; that was never caught
- * because that scene was aria-hidden decoration, not real, readable content.
- */
-const ROWS = [
-  { label: 'Amazon Pay', amount: '−₹2,450.00', category: 'Shopping', tone: 'neutral' as const },
-  { label: 'Swiggy Bangalore', amount: '−₹860.00', category: 'Food', tone: 'neutral' as const },
-  { label: 'Salary credit', amount: '+₹1,24,500.00', category: 'Income', tone: 'success' as const },
-  { label: 'Netflix subscription', amount: '−₹649.00', category: 'Subscriptions', tone: 'neutral' as const },
-];
+import { RotateCcw } from 'lucide-react';
+import { SampleTransactions } from './SampleTransactions';
 
 const SCAN_MS = 900;
 
@@ -31,7 +12,7 @@ type Stage = 'idle' | 'scanning' | 'result';
  * IntelligencePanel), which auto-played on scroll and never showed real-looking categorized
  * output at any size worth reading.
  *
- * No upload, no backend call -- ROWS above is fixed sample data, always the same four
+ * No upload, no backend call -- SampleTransactions is fixed sample data, always the same four
  * transactions. Because this is a real interactive control with real result content (not
  * decoration), it is NOT aria-hidden the way the old scene was: the button has a real accessible
  * name and the result list is real DOM content, present for assistive tech once revealed.
@@ -109,32 +90,7 @@ export function StatementDemo() {
 
       {stage === 'result' && (
         <>
-          <div className="flex items-center justify-between mb-2.5">
-            <p className="text-xs font-semibold text-slate-900" aria-live="polite">
-              {ROWS.length} transactions found
-            </p>
-            <span className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: 'var(--m-success)' }}>
-              <Check size={11} aria-hidden="true" /> Categorized
-            </span>
-          </div>
-          <div className="flex flex-col gap-2">
-            {ROWS.map((row) => (
-              <div key={row.label} className="flex items-center justify-between border-b border-slate-100 pb-2 last:border-b-0 last:pb-0">
-                <div>
-                  <p className="text-[11px] font-medium text-slate-900">{row.label}</p>
-                  <span
-                    className="text-[9px] font-medium px-2 py-0.5 rounded-full inline-block mt-0.5"
-                    style={{ background: 'var(--m-brand-wash)', color: 'var(--m-brand-deep)' }}
-                  >
-                    {row.category}
-                  </span>
-                </div>
-                <span className="text-[11px] font-semibold" style={row.tone === 'success' ? { color: 'var(--m-success)' } : { color: '#0f172a' }}>
-                  {row.amount}
-                </span>
-              </div>
-            ))}
-          </div>
+          <SampleTransactions />
           <button
             ref={watchAgainRef}
             type="button"

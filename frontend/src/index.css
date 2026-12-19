@@ -137,7 +137,7 @@
   --color-warning-fixed: #fbbf24;
 
   /* Decorative icon-chip accents -- Dashboard KPI/EmptyState icons, feature-list icons
-     (MarketingPanel, Investments, Goals, ...). These carry no state meaning of their own (unlike
+     (Investments, Goals, ...). These carry no state meaning of their own (unlike
      success/danger/warning above); they exist so a row of otherwise-identical icon chips reads
      as distinct at a glance. Added because the raw Tailwind classes they replaced
      (bg-blue-100/text-blue-600, etc.) were static and did not participate in the app's dark/
@@ -311,17 +311,6 @@ input, textarea, select {
   animation: fadeInUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes floatSlow {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-2%, -4%) scale(1.04); }
-}
-@keyframes floatSlower {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(3%, 3%) scale(1.06); }
-}
-.float-slow { animation: floatSlow 14s ease-in-out infinite; }
-.float-slower { animation: floatSlower 18s ease-in-out infinite; }
-
 /* Animated gradient text/background — background-size larger than the box plus a position
    animation is the standard trick for a moving (not just static) gradient. */
 @keyframes gradientShift {
@@ -356,18 +345,6 @@ input, textarea, select {
 }
 .journey-reveal-item {
   animation: journeyReveal 0.4s ease both;
-}
-
-/* Auth redesign Phase 3. Same fadeInUp keyframe the landing page's .reveal already uses, but
-   fired on mount like .journey-reveal-item above rather than on scroll-into-view -- AuthEntry's
-   card and marketing panel are both above the fold, so there's nothing to wait for. Both elements
-   share this exact same animation with no per-element delay -- a delay differential used to stagger
-   them, but combined with this animation's `both` fill-mode (which holds full opacity:0 for the
-   whole delay, not a partial fade), that meant one side could be completely absent while the other
-   had already rendered. See the bug-fix comment at AuthEntry.tsx's card wrapper for what that
-   actually looked like live. */
-.auth-reveal {
-  animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Referral milestone rewards -- upgrade celebration (design spec at docs/superpowers/specs/
@@ -415,11 +392,10 @@ input, textarea, select {
 }
 .referral-glow-border.playing { animation: referralGlowWave 1.4s ease-out forwards; }
 
-/* Respect reduced-motion preferences — the reveal/float/gradient animations are decoration,
+/* Respect reduced-motion preferences — the reveal/gradient animations are decoration,
    not information, so it's safe to just skip them entirely rather than degrade gracefully. */
 @media (prefers-reduced-motion: reduce) {
-  .reveal, .reveal.reveal-visible, .float-slow, .float-slower, .animated-gradient-text,
-  .journey-reveal-item, .auth-reveal {
+  .reveal, .reveal.reveal-visible, .animated-gradient-text, .journey-reveal-item {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

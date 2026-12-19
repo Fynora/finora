@@ -166,10 +166,12 @@ describe('GoogleSignInButton', () => {
     vi.mocked(loadGoogleIdentityServices).mockRejectedValue(new Error('Failed to load Google Identity Services.'));
     const onError = vi.fn();
 
-    render(<GoogleSignInButton text="signin_with" onCredential={vi.fn()} onError={onError} />);
+    const { container } = render(<GoogleSignInButton text="signin_with" onCredential={vi.fn()} onError={onError} />);
 
     await waitFor(() => expect(onError).toHaveBeenCalledWith(
       'Sign in with Google is unavailable right now. Please try again later.'
     ));
+    // No empty space is left where the button would have been.
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });

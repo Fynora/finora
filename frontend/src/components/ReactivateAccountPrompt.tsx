@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useRestoreFocus } from '../lib/useRestoreFocus';
 
 /**
  * Shown in place of the login form once AuthService.login() has already proved the password is
@@ -15,7 +16,12 @@ export function ReactivateAccountPrompt({ token, onCancel, onReactivated }: {
 }) {
   const { reactivate } = useAuth();
   const [loading, setLoading] = useState(false);
+  useRestoreFocus(loading);
   const [error, setError] = useState<string | null>(null);
+
+  // Replaces the sign-in form, along with the button that was pressed, so focus moves here.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { headingRef.current?.focus(); }, []);
 
   async function handleReactivate() {
     setLoading(true);
@@ -35,12 +41,12 @@ export function ReactivateAccountPrompt({ token, onCancel, onReactivated }: {
 
   return (
     <div className="bg-card rounded-xl2 p-8 w-full shadow-soft border border-border">
-      <h2 className="text-2xl font-bold text-ink mb-1">Welcome back</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-ink mb-1 focus:outline-none">Welcome back</h2>
       <p className="text-sm text-muted mb-6">
         Your account is deactivated. Reactivate it to pick up where you left off.
       </p>
 
-      {error && <p className="text-danger text-sm mb-4">{error}</p>}
+      {error && <p role="alert" className="text-danger text-sm mb-4">{error}</p>}
 
       <button
         type="button"

@@ -46,6 +46,19 @@ describe('AppleSignInButton', () => {
     expect(getByRole('button', { name: /sign in with apple/i })).toBeInTheDocument();
   });
 
+  // Apple's guidelines ask for the same corners as the other sign-in buttons, and Google's can't be
+  // changed: 4px, at 32px tall.
+  it("has the height and corners of Google's button", () => {
+    vi.mocked(isAppleLoginConfigured).mockReturnValue(true);
+    vi.mocked(loadAppleIdServices).mockResolvedValue({ init: vi.fn(), signIn: vi.fn() } as any);
+
+    const { getByRole } = render(<AppleSignInButton onCredential={vi.fn()} onError={vi.fn()} />);
+
+    const button = getByRole('button', { name: /sign in with apple/i });
+    expect(button).toHaveClass('h-8', 'rounded-[4px]');
+    expect(button).not.toHaveClass('rounded-lg');
+  });
+
   it('loads and initializes the SDK on mount, before any click', async () => {
     vi.stubEnv('VITE_APPLE_LOGIN_CLIENT_ID', 'com.finora.web');
     vi.stubEnv('VITE_APPLE_LOGIN_REDIRECT_URI', 'https://finora.app/auth');
